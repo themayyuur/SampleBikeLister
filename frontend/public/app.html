@@ -720,7 +720,7 @@
                         return;
                     }
                     
-                    if (!supabase) {
+                    if (!supabaseClient) {
                         await new Promise(r => setTimeout(r, 1000));
                         this.contactSuccess = true;
                         this.contactForm = { name: '', email: '', phone: '', message: '' };
@@ -729,7 +729,7 @@
                     }
                     
                     try {
-                        const { error } = await supabase.from('contact_messages').insert([this.contactForm]);
+                        const { error } = await supabaseClient.from('contact_messages').insert([this.contactForm]);
                         if (error) throw error;
                         this.contactSuccess = true;
                         this.contactForm = { name: '', email: '', phone: '', message: '' };
