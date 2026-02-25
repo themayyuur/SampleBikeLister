@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Browse our curated collection of premium pre-owned luxury motorcycles at EliteMotors.">
+    <title>Inventory | EliteMotors</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;800&family=Manrope:wght@300;400;600&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'elite-black': '#0A0A0A',
+                        'elite-red': '#DC2626',
+                        'elite-dark-red': '#B91C1C',
+                        'elite-gray': '#F4F4F5',
+                        'elite-off-white': '#F8F9FA'
+                    },
+                    fontFamily: {
+                        'heading': ['Barlow Condensed', 'sans-serif'],
+                        'body': ['Manrope', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Alpine.js -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    
+    <!-- Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <!-- Custom Styles -->
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body class="font-body bg-white text-elite-black antialiased" x-data="inventoryApp()" x-init="init()">
+    
+    <!-- Navigation -->
+    <nav class="fixed top-0 w-full z-50 bg-white/95 backdrop-blur-md border-b border-gray-100 transition-all duration-300"
+         x-data="{ scrolled: false, mobileOpen: false }"
+         @scroll.window="scrolled = (window.pageYOffset > 50)"
+         :class="{ 'shadow-lg': scrolled }">
+        <div class="max-w-7xl mx-auto px-6 md:px-12">
+            <div class="flex items-center justify-between h-20">
+                <!-- Logo -->
+                <a href="/" class="flex items-center gap-3" data-testid="nav-logo">
+                    <div class="w-10 h-10 bg-elite-red flex items-center justify-center">
+                        <span class="text-white font-heading font-extrabold text-xl">E</span>
+                    </div>
+                    <span class="font-heading font-bold text-2xl uppercase tracking-tight">EliteMotors</span>
+                </a>
+                
+                <!-- Desktop Navigation -->
+                <div class="hidden md:flex items-center gap-10">
+                    <a href="/" class="font-heading font-semibold text-sm uppercase tracking-widest hover:text-elite-red transition-colors" data-testid="nav-home">Home</a>
+                    <a href="/inventory.html" class="font-heading font-semibold text-sm uppercase tracking-widest text-elite-red" data-testid="nav-inventory">Inventory</a>
+                    <a href="/contact.html" class="font-heading font-semibold text-sm uppercase tracking-widest hover:text-elite-red transition-colors" data-testid="nav-contact">Contact</a>
+                    <a href="/admin/" class="font-heading font-semibold text-sm uppercase tracking-widest text-gray-400 hover:text-elite-red transition-colors" data-testid="nav-admin">Admin</a>
+                </div>
+                
+                <!-- Mobile Menu Button -->
+                <button class="md:hidden p-2" @click="mobileOpen = !mobileOpen" data-testid="mobile-menu-toggle">
+                    <svg x-show="!mobileOpen" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                    </svg>
+                    <svg x-show="mobileOpen" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+            
+            <!-- Mobile Menu -->
+            <div x-show="mobileOpen" 
+                 x-transition:enter="transition ease-out duration-200"
+                 x-transition:enter-start="opacity-0 -translate-y-4"
+                 x-transition:enter-end="opacity-100 translate-y-0"
+                 class="md:hidden py-6 border-t border-gray-100">
+                <div class="flex flex-col gap-4">
+                    <a href="/" class="font-heading font-semibold text-lg uppercase tracking-widest hover:text-elite-red transition-colors">Home</a>
+                    <a href="/inventory.html" class="font-heading font-semibold text-lg uppercase tracking-widest text-elite-red">Inventory</a>
+                    <a href="/contact.html" class="font-heading font-semibold text-lg uppercase tracking-widest hover:text-elite-red transition-colors">Contact</a>
+                    <a href="/admin/" class="font-heading font-semibold text-lg uppercase tracking-widest text-gray-400 hover:text-elite-red transition-colors">Admin</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+    
+    <!-- Page Header -->
+    <section class="pt-32 pb-16 bg-elite-black">
+        <div class="max-w-7xl mx-auto px-6 md:px-12">
+            <p class="text-elite-red font-heading font-bold text-xs uppercase tracking-[0.2em] mb-4">Our Collection</p>
+            <h1 class="font-heading text-5xl md:text-6xl font-extrabold uppercase tracking-tighter text-white">
+                Inventory
+            </h1>
+        </div>
+    </section>
+    
+    <!-- Filters & Sort -->
+    <section class="py-8 bg-elite-gray border-b border-gray-200 sticky top-20 z-40">
+        <div class="max-w-7xl mx-auto px-6 md:px-12">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <p class="font-body text-gray-600">
+                    <span x-text="bikes.length"></span> motorcycles available
+                </p>
+                
+                <div class="flex items-center gap-4">
+                    <label class="font-heading text-xs uppercase tracking-wider text-gray-500">Sort by:</label>
+                    <select x-model="sortBy" 
+                            @change="sortBikes()"
+                            class="bg-white border border-gray-200 px-4 py-2 font-body text-sm focus:border-elite-red focus:outline-none"
+                            data-testid="sort-select">
+                        <option value="newest">Newest First</option>
+                        <option value="price-low">Price: Low to High</option>
+                        <option value="price-high">Price: High to Low</option>
+                        <option value="year">Model Year</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+    <!-- Bikes Grid -->
+    <section class="py-16 md:py-24 bg-white">
+        <div class="max-w-7xl mx-auto px-6 md:px-12">
+            <!-- Loading State -->
+            <template x-if="loading">
+                <div class="flex justify-center py-20">
+                    <div class="spinner"></div>
+                </div>
+            </template>
+            
+            <!-- Bikes Grid -->
+            <template x-if="!loading">
+                <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
+                    <template x-for="(bike, index) in bikes" :key="bike.id">
+                        <a :href="'/bike-detail.html?id=' + bike.id" 
+                           class="group bg-white border border-gray-200 overflow-hidden hover:shadow-2xl transition-all duration-500 animate-fade-up"
+                           :style="'animation-delay: ' + (index * 0.05) + 's'"
+                           :data-testid="'inventory-bike-' + bike.id">
+                            <div class="aspect-[4/3] overflow-hidden bg-gray-100">
+                                <img :src="bike.image_url || 'https://images.unsplash.com/photo-1578047798395-2cbf6263c467?w=600'" 
+                                     :alt="bike.title"
+                                     class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                                     loading="lazy">
+                            </div>
+                            <div class="p-6">
+                                <div class="flex items-center justify-between mb-2">
+                                    <p class="text-xs font-heading font-bold uppercase tracking-wider text-gray-400" x-text="bike.model_year"></p>
+                                    <span class="text-xs font-heading uppercase tracking-wider text-gray-400" x-text="bike.miles_run?.toLocaleString() + ' mi'"></span>
+                                </div>
+                                <h3 class="font-heading text-xl font-bold uppercase tracking-tight mb-2 group-hover:text-elite-red transition-colors" x-text="bike.title"></h3>
+                                <p class="font-body text-sm text-gray-600 mb-4 line-clamp-2" x-text="bike.description"></p>
+                                <div class="flex items-center justify-between pt-4 border-t border-gray-100">
+                                    <span class="font-heading font-bold text-2xl text-elite-red" x-text="'$' + Number(bike.price).toLocaleString()"></span>
+                                    <span class="font-heading text-xs uppercase tracking-wider text-gray-400 group-hover:text-elite-red transition-colors">View Details →</span>
+                                </div>
+                            </div>
+                        </a>
+                    </template>
+                </div>
+            </template>
+            
+            <!-- Empty State -->
+            <template x-if="!loading && bikes.length === 0">
+                <div class="text-center py-20">
+                    <svg class="w-16 h-16 mx-auto text-gray-300 mb-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+                    </svg>
+                    <h3 class="font-heading text-2xl font-bold uppercase mb-2">No Bikes Available</h3>
+                    <p class="font-body text-gray-500">Check back soon for new arrivals.</p>
+                </div>
+            </template>
+        </div>
+    </section>
+    
+    <!-- CTA Section -->
+    <section class="py-20 bg-elite-gray">
+        <div class="max-w-7xl mx-auto px-6 md:px-12 text-center">
+            <h2 class="font-heading text-3xl md:text-4xl font-bold uppercase tracking-tight mb-6">
+                Can't Find What You're Looking For?
+            </h2>
+            <p class="font-body text-gray-600 max-w-xl mx-auto mb-8">
+                Let us know your dream bike and we'll source it for you. Our network spans the entire country.
+            </p>
+            <a href="/contact.html" 
+               class="inline-block bg-elite-red text-white px-10 py-4 font-heading font-bold uppercase tracking-widest hover:bg-elite-dark-red transition-all hover:-translate-y-1 shadow-lg"
+               data-testid="contact-cta">
+                Contact Us
+            </a>
+        </div>
+    </section>
+    
+    <!-- Footer -->
+    <footer class="bg-elite-black text-white py-16">
+        <div class="max-w-7xl mx-auto px-6 md:px-12">
+            <div class="grid md:grid-cols-4 gap-12 mb-12">
+                <!-- Brand -->
+                <div class="md:col-span-2">
+                    <div class="flex items-center gap-3 mb-6">
+                        <div class="w-10 h-10 bg-elite-red flex items-center justify-center">
+                            <span class="text-white font-heading font-extrabold text-xl">E</span>
+                        </div>
+                        <span class="font-heading font-bold text-2xl uppercase tracking-tight">EliteMotors</span>
+                    </div>
+                    <p class="font-body text-gray-400 leading-relaxed max-w-sm">
+                        Premium pre-owned luxury motorcycles. Curated collection, certified quality, exceptional service.
+                    </p>
+                </div>
+                
+                <!-- Quick Links -->
+                <div>
+                    <h4 class="font-heading font-bold uppercase tracking-wider mb-6">Quick Links</h4>
+                    <ul class="space-y-3">
+                        <li><a href="/" class="font-body text-gray-400 hover:text-elite-red transition-colors">Home</a></li>
+                        <li><a href="/inventory.html" class="font-body text-gray-400 hover:text-elite-red transition-colors">Inventory</a></li>
+                        <li><a href="/contact.html" class="font-body text-gray-400 hover:text-elite-red transition-colors">Contact</a></li>
+                    </ul>
+                </div>
+                
+                <!-- Contact -->
+                <div>
+                    <h4 class="font-heading font-bold uppercase tracking-wider mb-6">Contact</h4>
+                    <ul class="space-y-3 font-body text-gray-400">
+                        <li>123 Motor Avenue</li>
+                        <li>Los Angeles, CA 90001</li>
+                        <li>+1 (555) 123-4567</li>
+                        <li>info@elitemotors.com</li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="border-t border-white/10 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
+                <p class="font-body text-sm text-gray-500">&copy; 2025 EliteMotors. All rights reserved.</p>
+                <p class="font-body text-sm text-gray-500">Powered by Supabase</p>
+            </div>
+        </div>
+    </footer>
+    
+    <!-- App Script -->
+    <script src="/js/supabase-config.js"></script>
+    <script src="/js/app.js"></script>
+</body>
+</html>
