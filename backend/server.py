@@ -1,74 +1,30 @@
 from fastapi import FastAPI, APIRouter
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
-import uuid
-from datetime import datetime, timezone
-
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
-
-# Create the main app without a prefix
-app = FastAPI()
+# Create the main app
+app = FastAPI(title="EliteMotors API")
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# Health check endpoint
+@api_router.get("/health")
+async def health_check():
+    return {"status": "healthy", "message": "EliteMotors API is running"}
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
-class StatusCheckCreate(BaseModel):
-    client_name: str
-
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
-
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
-
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
-
-# Include the router in the main app
+# Include the router
 app.include_router(api_router)
 
+# CORS middleware
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
@@ -84,6 +40,44 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-@app.on_event("shutdown")
-async def shutdown_db_client():
-    client.close()
+# Serve static files from /public directory
+PUBLIC_DIR = ROOT_DIR.parent / "public"
+
+# Mount static directories
+if PUBLIC_DIR.exists():
+    app.mount("/css", StaticFiles(directory=PUBLIC_DIR / "css"), name="css")
+    app.mount("/js", StaticFiles(directory=PUBLIC_DIR / "js"), name="js")
+    app.mount("/admin", StaticFiles(directory=PUBLIC_DIR / "admin", html=True), name="admin")
+
+# Serve HTML pages
+@app.get("/")
+async def serve_home():
+    return FileResponse(PUBLIC_DIR / "index.html")
+
+@app.get("/inventory.html")
+async def serve_inventory():
+    return FileResponse(PUBLIC_DIR / "inventory.html")
+
+@app.get("/bike-detail.html")
+async def serve_bike_detail():
+    return FileResponse(PUBLIC_DIR / "bike-detail.html")
+
+@app.get("/contact.html")
+async def serve_contact():
+    return FileResponse(PUBLIC_DIR / "contact.html")
+
+# Catch-all for SPA-like routing (fallback to index.html)
+@app.get("/{full_path:path}")
+async def serve_spa(full_path: str):
+    # Check if it's a file request
+    file_path = PUBLIC_DIR / full_path
+    if file_path.exists() and file_path.is_file():
+        return FileResponse(file_path)
+    
+    # Check for .html extension
+    html_path = PUBLIC_DIR / f"{full_path}.html"
+    if html_path.exists():
+        return FileResponse(html_path)
+    
+    # Default to index.html
+    return FileResponse(PUBLIC_DIR / "index.html")

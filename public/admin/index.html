@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel | EliteMotors</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;800&family=Manrope:wght@300;400;600&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'elite-black': '#0A0A0A',
+                        'elite-red': '#DC2626',
+                        'elite-dark-red': '#B91C1C',
+                        'elite-gray': '#F4F4F5',
+                        'elite-off-white': '#F8F9FA'
+                    },
+                    fontFamily: {
+                        'heading': ['Barlow Condensed', 'sans-serif'],
+                        'body': ['Manrope', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Alpine.js -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    
+    <!-- Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <!-- Custom Styles -->
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body class="font-body bg-elite-gray text-elite-black antialiased" x-data="adminApp()" x-init="init()">
+    
+    <!-- Login Screen -->
+    <template x-if="!isAuthenticated">
+        <div class="min-h-screen flex items-center justify-center px-6">
+            <div class="w-full max-w-md">
+                <div class="bg-white p-8 shadow-xl">
+                    <!-- Logo -->
+                    <div class="text-center mb-8">
+                        <div class="w-16 h-16 bg-elite-red flex items-center justify-center mx-auto mb-4">
+                            <span class="text-white font-heading font-extrabold text-3xl">E</span>
+                        </div>
+                        <h1 class="font-heading text-2xl font-bold uppercase tracking-tight">Admin Panel</h1>
+                        <p class="font-body text-gray-500 text-sm mt-2">Sign in to manage your inventory</p>
+                    </div>
+                    
+                    <!-- Configuration Warning -->
+                    <template x-if="!isSupabaseConfigured()">
+                        <div class="bg-yellow-50 border border-yellow-200 p-4 mb-6">
+                            <p class="font-body text-sm text-yellow-800">
+                                <strong>Supabase not configured.</strong> Please update <code class="bg-yellow-100 px-1">supabase-config.js</code> with your credentials.
+                            </p>
+                        </div>
+                    </template>
+                    
+                    <!-- Error Message -->
+                    <div x-show="loginError" x-transition class="bg-red-50 border border-red-200 p-4 mb-6">
+                        <p class="font-body text-sm text-red-800" x-text="loginError"></p>
+                    </div>
+                    
+                    <!-- Login Form -->
+                    <form @submit.prevent="login()" class="space-y-6" data-testid="admin-login-form">
+                        <div>
+                            <label class="block text-xs font-heading font-bold uppercase tracking-wider mb-2 text-gray-500">Email</label>
+                            <input type="email" 
+                                   x-model="loginForm.email"
+                                   class="w-full bg-gray-50 border-b-2 border-gray-200 px-4 py-3 focus:border-elite-red focus:outline-none transition-colors font-body"
+                                   placeholder="admin@elitemotors.com"
+                                   data-testid="admin-email">
+                        </div>
+                        
+                        <div>
+                            <label class="block text-xs font-heading font-bold uppercase tracking-wider mb-2 text-gray-500">Password</label>
+                            <input type="password" 
+                                   x-model="loginForm.password"
+                                   class="w-full bg-gray-50 border-b-2 border-gray-200 px-4 py-3 focus:border-elite-red focus:outline-none transition-colors font-body"
+                                   placeholder="••••••••"
+                                   data-testid="admin-password">
+                        </div>
+                        
+                        <button type="submit"
+                                :disabled="loginLoading"
+                                class="w-full bg-elite-red text-white px-8 py-4 font-heading font-bold uppercase tracking-widest hover:bg-elite-dark-red transition-all disabled:opacity-50"
+                                data-testid="admin-login-btn">
+                            <span x-show="!loginLoading">Sign In</span>
+                            <span x-show="loginLoading">Signing In...</span>
+                        </button>
+                    </form>
+                    
+                    <div class="mt-6 text-center">
+                        <a href="/" class="font-body text-sm text-gray-500 hover:text-elite-red transition-colors">← Back to Website</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </template>
+    
+    <!-- Admin Dashboard -->
+    <template x-if="isAuthenticated">
+        <div class="min-h-screen flex">
+            <!-- Sidebar -->
+            <aside class="admin-sidebar flex-shrink-0 hidden md:block">
+                <div class="p-6 border-b border-white/10">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-elite-red flex items-center justify-center">
+                            <span class="text-white font-heading font-extrabold text-xl">E</span>
+                        </div>
+                        <span class="font-heading font-bold text-white text-lg uppercase tracking-tight">Admin</span>
+                    </div>
+                </div>
+                
+                <nav class="py-4">
+                    <a href="#" 
+                       @click.prevent="currentTab = 'bikes'"
+                       :class="{ 'active': currentTab === 'bikes' }"
+                       data-testid="nav-bikes">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+                        </svg>
+                        Bikes
+                    </a>
+                    <a href="#" 
+                       @click.prevent="currentTab = 'testimonials'"
+                       :class="{ 'active': currentTab === 'testimonials' }"
+                       data-testid="nav-testimonials">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+                        </svg>
+                        Testimonials
+                    </a>
+                    <a href="#" 
+                       @click.prevent="currentTab = 'messages'"
+                       :class="{ 'active': currentTab === 'messages' }"
+                       data-testid="nav-messages">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                        </svg>
+                        Messages
+                        <span x-show="messages.length > 0" class="ml-auto bg-elite-red text-white text-xs px-2 py-0.5 rounded-full" x-text="messages.length"></span>
+                    </a>
+                </nav>
+                
+                <div class="absolute bottom-0 left-0 w-full p-4 border-t border-white/10">
+                    <button @click="logout()" 
+                            class="w-full flex items-center gap-3 px-4 py-3 text-gray-400 hover:text-elite-red transition-colors"
+                            data-testid="logout-btn">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                        </svg>
+                        Sign Out
+                    </button>
+                </div>
+            </aside>
+            
+            <!-- Mobile Header -->
+            <div class="md:hidden fixed top-0 left-0 right-0 bg-elite-black text-white z-50 px-4 py-3 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 bg-elite-red flex items-center justify-center">
+                        <span class="text-white font-heading font-extrabold">E</span>
+                    </div>
+                    <span class="font-heading font-bold uppercase">Admin</span>
+                </div>
+                <button @click="mobileMenuOpen = !mobileMenuOpen" class="p-2">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                    </svg>
+                </button>
+            </div>
+            
+            <!-- Mobile Menu -->
+            <div x-show="mobileMenuOpen" 
+                 x-transition
+                 class="md:hidden fixed inset-0 bg-elite-black z-40 pt-16">
+                <nav class="p-4 space-y-2">
+                    <a href="#" 
+                       @click.prevent="currentTab = 'bikes'; mobileMenuOpen = false"
+                       class="block px-4 py-3 text-white hover:text-elite-red transition-colors">
+                        Bikes
+                    </a>
+                    <a href="#" 
+                       @click.prevent="currentTab = 'testimonials'; mobileMenuOpen = false"
+                       class="block px-4 py-3 text-white hover:text-elite-red transition-colors">
+                        Testimonials
+                    </a>
+                    <a href="#" 
+                       @click.prevent="currentTab = 'messages'; mobileMenuOpen = false"
+                       class="block px-4 py-3 text-white hover:text-elite-red transition-colors">
+                        Messages
+                    </a>
+                    <button @click="logout()" class="block w-full text-left px-4 py-3 text-gray-400 hover:text-elite-red transition-colors">
+                        Sign Out
+                    </button>
+                </nav>
+            </div>
+            
+            <!-- Main Content -->
+            <main class="flex-1 md:pt-0 pt-16">
+                <!-- Header -->
+                <header class="bg-white border-b border-gray-200 px-6 py-4">
+                    <div class="flex items-center justify-between">
+                        <h1 class="font-heading text-2xl font-bold uppercase" x-text="currentTab"></h1>
+                        <template x-if="currentTab === 'bikes'">
+                            <button @click="openBikeModal()"
+                                    class="bg-elite-red text-white px-6 py-2 font-heading font-bold uppercase text-sm tracking-widest hover:bg-elite-dark-red transition-colors"
+                                    data-testid="add-bike-btn">
+                                + Add Bike
+                            </button>
+                        </template>
+                        <template x-if="currentTab === 'testimonials'">
+                            <button @click="openTestimonialModal()"
+                                    class="bg-elite-red text-white px-6 py-2 font-heading font-bold uppercase text-sm tracking-widest hover:bg-elite-dark-red transition-colors"
+                                    data-testid="add-testimonial-btn">
+                                + Add Testimonial
+                            </button>
+                        </template>
+                    </div>
+                </header>
+                
+                <!-- Content Area -->
+                <div class="p-6">
+                    <!-- Bikes Tab -->
+                    <template x-if="currentTab === 'bikes'">
+                        <div>
+                            <template x-if="loading">
+                                <div class="flex justify-center py-20">
+                                    <div class="spinner"></div>
+                                </div>
+                            </template>
+                            
+                            <template x-if="!loading && bikes.length === 0">
+                                <div class="bg-white p-12 text-center">
+                                    <svg class="w-16 h-16 mx-auto text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+                                    </svg>
+                                    <p class="font-heading text-xl font-bold mb-2">No Bikes Yet</p>
+                                    <p class="font-body text-gray-500 mb-6">Add your first motorcycle to get started.</p>
+                                    <button @click="openBikeModal()"
+                                            class="bg-elite-red text-white px-6 py-3 font-heading font-bold uppercase text-sm tracking-widest hover:bg-elite-dark-red transition-colors">
+                                        Add First Bike
+                                    </button>
+                                </div>
+                            </template>
+                            
+                            <template x-if="!loading && bikes.length > 0">
+                                <div class="bg-white overflow-hidden">
+                                    <table class="data-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Bike</th>
+                                                <th>Year</th>
+                                                <th>Price</th>
+                                                <th>Status</th>
+                                                <th>Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <template x-for="bike in bikes" :key="bike.id">
+                                                <tr :data-testid="'bike-row-' + bike.id">
+                                                    <td>
+                                                        <div class="flex items-center gap-4">
+                                                            <div class="w-16 h-12 bg-gray-100 overflow-hidden flex-shrink-0">
+                                                                <img :src="bike.image_url || 'https://images.unsplash.com/photo-1578047798395-2cbf6263c467?w=100'" 
+                                                                     :alt="bike.title"
+                                                                     class="w-full h-full object-cover">
+                                                            </div>
+                                                            <span class="font-heading font-bold" x-text="bike.title"></span>
+                                                        </div>
+                                                    </td>
+                                                    <td x-text="bike.model_year"></td>
+                                                    <td class="font-heading font-bold text-elite-red" x-text="'$' + Number(bike.price).toLocaleString()"></td>
+                                                    <td>
+                                                        <span class="badge" 
+                                                              :class="bike.is_published ? 'badge-success' : 'badge-warning'"
+                                                              x-text="bike.is_published ? 'Published' : 'Draft'"></span>
+                                                    </td>
+                                                    <td>
+                                                        <div class="flex items-center gap-2">
+                                                            <button @click="editBike(bike)" 
+                                                                    class="p-2 hover:bg-gray-100 transition-colors"
+                                                                    :data-testid="'edit-bike-' + bike.id">
+                                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                                                                </svg>
+                                                            </button>
+                                                            <button @click="togglePublish(bike)" 
+                                                                    class="p-2 hover:bg-gray-100 transition-colors"
+                                                                    :data-testid="'toggle-publish-' + bike.id">
+                                                                <svg x-show="!bike.is_published" class="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                                                </svg>
+                                                                <svg x-show="bike.is_published" class="w-4 h-4 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                                                                </svg>
+                                                            </button>
+                                                            <button @click="deleteBike(bike)" 
+                                                                    class="p-2 hover:bg-red-50 text-red-600 transition-colors"
+                                                                    :data-testid="'delete-bike-' + bike.id">
+                                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                                                </svg>
+                                                            </button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+                    
+                    <!-- Testimonials Tab -->
+                    <template x-if="currentTab === 'testimonials'">
+                        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            <template x-for="testimonial in testimonials" :key="testimonial.id">
+                                <div class="bg-white p-6 relative" :data-testid="'testimonial-' + testimonial.id">
+                                    <div class="absolute top-4 right-4 flex gap-2">
+                                        <button @click="deleteTestimonial(testimonial)" class="p-1 hover:text-elite-red transition-colors">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                            </svg>
+                                        </button>
+                                    </div>
+                                    <div class="flex gap-1 mb-4">
+                                        <template x-for="i in 5">
+                                            <svg class="w-4 h-4 text-elite-red fill-current" viewBox="0 0 20 20">
+                                                <path d="M10 15l-5.878 3.09 1.123-6.545L.489 6.91l6.572-.955L10 0l2.939 5.955 6.572.955-4.756 4.635 1.123 6.545z"/>
+                                            </svg>
+                                        </template>
+                                    </div>
+                                    <p class="font-body text-gray-600 mb-4 line-clamp-3" x-text="testimonial.review"></p>
+                                    <p class="font-heading font-bold text-sm uppercase tracking-wider" x-text="testimonial.customer_name"></p>
+                                </div>
+                            </template>
+                            
+                            <template x-if="testimonials.length === 0 && !loading">
+                                <div class="col-span-full bg-white p-12 text-center">
+                                    <p class="font-heading text-xl font-bold mb-2">No Testimonials Yet</p>
+                                    <p class="font-body text-gray-500">Add customer reviews to build trust.</p>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+                    
+                    <!-- Messages Tab -->
+                    <template x-if="currentTab === 'messages'">
+                        <div class="space-y-4">
+                            <template x-for="msg in messages" :key="msg.id">
+                                <div class="bg-white p-6" :data-testid="'message-' + msg.id">
+                                    <div class="flex items-start justify-between mb-4">
+                                        <div>
+                                            <p class="font-heading font-bold" x-text="msg.name"></p>
+                                            <p class="font-body text-sm text-gray-500" x-text="msg.email"></p>
+                                            <p x-show="msg.phone" class="font-body text-sm text-gray-500" x-text="msg.phone"></p>
+                                        </div>
+                                        <p class="font-body text-xs text-gray-400" x-text="new Date(msg.created_at).toLocaleDateString()"></p>
+                                    </div>
+                                    <p class="font-body text-gray-700" x-text="msg.message"></p>
+                                </div>
+                            </template>
+                            
+                            <template x-if="messages.length === 0 && !loading">
+                                <div class="bg-white p-12 text-center">
+                                    <p class="font-heading text-xl font-bold mb-2">No Messages</p>
+                                    <p class="font-body text-gray-500">Contact form submissions will appear here.</p>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+                </div>
+            </main>
+        </div>
+    </template>
+    
+    <!-- Bike Modal -->
+    <div class="modal-overlay" :class="{ 'active': bikeModalOpen }" @click.self="closeBikeModal()">
+        <div class="modal-content">
+            <div class="p-6 border-b border-gray-200">
+                <h2 class="font-heading text-xl font-bold uppercase" x-text="editingBike ? 'Edit Bike' : 'Add New Bike'"></h2>
+            </div>
+            
+            <form @submit.prevent="saveBike()" class="p-6 space-y-4" data-testid="bike-form">
+                <div class="grid md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-heading font-bold uppercase tracking-wider mb-1 text-gray-500">Title *</label>
+                        <input type="text" x-model="bikeForm.title" required
+                               class="w-full bg-gray-50 border border-gray-200 px-3 py-2 font-body text-sm focus:border-elite-red focus:outline-none"
+                               data-testid="bike-title-input">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-heading font-bold uppercase tracking-wider mb-1 text-gray-500">Model Year *</label>
+                        <input type="number" x-model="bikeForm.model_year" required
+                               class="w-full bg-gray-50 border border-gray-200 px-3 py-2 font-body text-sm focus:border-elite-red focus:outline-none"
+                               data-testid="bike-year-input">
+                    </div>
+                </div>
+                
+                <div class="grid md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-heading font-bold uppercase tracking-wider mb-1 text-gray-500">Price ($) *</label>
+                        <input type="number" x-model="bikeForm.price" required
+                               class="w-full bg-gray-50 border border-gray-200 px-3 py-2 font-body text-sm focus:border-elite-red focus:outline-none"
+                               data-testid="bike-price-input">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-heading font-bold uppercase tracking-wider mb-1 text-gray-500">Miles Run</label>
+                        <input type="number" x-model="bikeForm.miles_run"
+                               class="w-full bg-gray-50 border border-gray-200 px-3 py-2 font-body text-sm focus:border-elite-red focus:outline-none"
+                               data-testid="bike-miles-input">
+                    </div>
+                </div>
+                
+                <div class="grid md:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-heading font-bold uppercase tracking-wider mb-1 text-gray-500">Engine (CC)</label>
+                        <input type="number" x-model="bikeForm.engine_cc"
+                               class="w-full bg-gray-50 border border-gray-200 px-3 py-2 font-body text-sm focus:border-elite-red focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-heading font-bold uppercase tracking-wider mb-1 text-gray-500">BHP</label>
+                        <input type="number" x-model="bikeForm.bhp"
+                               class="w-full bg-gray-50 border border-gray-200 px-3 py-2 font-body text-sm focus:border-elite-red focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-heading font-bold uppercase tracking-wider mb-1 text-gray-500">Owners</label>
+                        <input type="number" x-model="bikeForm.number_of_owners"
+                               class="w-full bg-gray-50 border border-gray-200 px-3 py-2 font-body text-sm focus:border-elite-red focus:outline-none">
+                    </div>
+                </div>
+                
+                <div>
+                    <label class="block text-xs font-heading font-bold uppercase tracking-wider mb-1 text-gray-500">Insurance Validity</label>
+                    <input type="date" x-model="bikeForm.insurance_validity"
+                           class="w-full bg-gray-50 border border-gray-200 px-3 py-2 font-body text-sm focus:border-elite-red focus:outline-none">
+                </div>
+                
+                <div>
+                    <label class="block text-xs font-heading font-bold uppercase tracking-wider mb-1 text-gray-500">Short Description *</label>
+                    <textarea x-model="bikeForm.description" required rows="2"
+                              class="w-full bg-gray-50 border border-gray-200 px-3 py-2 font-body text-sm focus:border-elite-red focus:outline-none resize-none"
+                              placeholder="Brief description for card display"
+                              data-testid="bike-description-input"></textarea>
+                </div>
+                
+                <div>
+                    <label class="block text-xs font-heading font-bold uppercase tracking-wider mb-1 text-gray-500">Long Description (HTML)</label>
+                    <textarea x-model="bikeForm.long_description" rows="4"
+                              class="w-full bg-gray-50 border border-gray-200 px-3 py-2 font-body text-sm focus:border-elite-red focus:outline-none resize-none"
+                              placeholder="<p>Detailed description with HTML formatting...</p>"
+                              data-testid="bike-long-description-input"></textarea>
+                </div>
+                
+                <!-- Image Upload -->
+                <div>
+                    <label class="block text-xs font-heading font-bold uppercase tracking-wider mb-1 text-gray-500">Images</label>
+                    <div class="upload-area" 
+                         @dragover.prevent="$el.classList.add('dragover')"
+                         @dragleave.prevent="$el.classList.remove('dragover')"
+                         @drop.prevent="handleImageDrop($event)"
+                         @click="$refs.imageInput.click()">
+                        <input type="file" x-ref="imageInput" @change="handleImageSelect($event)" accept="image/*" multiple class="hidden">
+                        <svg class="w-10 h-10 mx-auto text-gray-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                        </svg>
+                        <p class="font-body text-sm text-gray-500">Drop images here or click to upload</p>
+                    </div>
+                    
+                    <!-- Image Preview -->
+                    <div class="flex flex-wrap gap-2 mt-4" x-show="bikeForm.images.length > 0">
+                        <template x-for="(img, index) in bikeForm.images" :key="index">
+                            <div class="relative w-20 h-20 bg-gray-100">
+                                <img :src="img.preview || img.image_url" class="w-full h-full object-cover">
+                                <button type="button" @click="removeImage(index)" class="absolute -top-2 -right-2 w-5 h-5 bg-red-500 text-white rounded-full text-xs">×</button>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-3">
+                    <input type="checkbox" x-model="bikeForm.is_published" id="is_published" class="w-4 h-4">
+                    <label for="is_published" class="font-body text-sm">Publish immediately</label>
+                </div>
+                
+                <div class="flex gap-4 pt-4">
+                    <button type="submit" 
+                            :disabled="savingBike"
+                            class="flex-1 bg-elite-red text-white px-6 py-3 font-heading font-bold uppercase text-sm tracking-widest hover:bg-elite-dark-red transition-colors disabled:opacity-50"
+                            data-testid="save-bike-btn">
+                        <span x-show="!savingBike" x-text="editingBike ? 'Update Bike' : 'Add Bike'"></span>
+                        <span x-show="savingBike">Saving...</span>
+                    </button>
+                    <button type="button" @click="closeBikeModal()" class="px-6 py-3 border border-gray-300 font-heading font-bold uppercase text-sm tracking-widest hover:bg-gray-50 transition-colors">
+                        Cancel
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Testimonial Modal -->
+    <div class="modal-overlay" :class="{ 'active': testimonialModalOpen }" @click.self="closeTestimonialModal()">
+        <div class="modal-content">
+            <div class="p-6 border-b border-gray-200">
+                <h2 class="font-heading text-xl font-bold uppercase">Add Testimonial</h2>
+            </div>
+            
+            <form @submit.prevent="saveTestimonial()" class="p-6 space-y-4" data-testid="testimonial-form">
+                <div>
+                    <label class="block text-xs font-heading font-bold uppercase tracking-wider mb-1 text-gray-500">Customer Name *</label>
+                    <input type="text" x-model="testimonialForm.customer_name" required
+                           class="w-full bg-gray-50 border border-gray-200 px-3 py-2 font-body text-sm focus:border-elite-red focus:outline-none"
+                           data-testid="testimonial-name-input">
+                </div>
+                
+                <div>
+                    <label class="block text-xs font-heading font-bold uppercase tracking-wider mb-1 text-gray-500">Review *</label>
+                    <textarea x-model="testimonialForm.review" required rows="4"
+                              class="w-full bg-gray-50 border border-gray-200 px-3 py-2 font-body text-sm focus:border-elite-red focus:outline-none resize-none"
+                              data-testid="testimonial-review-input"></textarea>
+                </div>
+                
+                <div class="flex gap-4 pt-4">
+                    <button type="submit" 
+                            :disabled="savingTestimonial"
+                            class="flex-1 bg-elite-red text-white px-6 py-3 font-heading font-bold uppercase text-sm tracking-widest hover:bg-elite-dark-red transition-colors disabled:opacity-50"
+                            data-testid="save-testimonial-btn">
+                        <span x-show="!savingTestimonial">Add Testimonial</span>
+                        <span x-show="savingTestimonial">Saving...</span>
+                    </button>
+                    <button type="button" @click="closeTestimonialModal()" class="px-6 py-3 border border-gray-300 font-heading font-bold uppercase text-sm tracking-widest hover:bg-gray-50 transition-colors">
+                        Cancel
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Scripts -->
+    <script src="/js/supabase-config.js"></script>
+    <script src="/js/admin.js"></script>
+</body>
+</html>
