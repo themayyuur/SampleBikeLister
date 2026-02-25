@@ -783,7 +783,7 @@
                 },
                 
                 async saveBike() {
-                    if (!supabase) return;
+                    if (!supabaseClient) return;
                     this.savingBike = true;
                     
                     try {
@@ -802,15 +802,15 @@
                         
                         let bikeId;
                         if (this.editingBikeId) {
-                            await supabase.from('bikes').update(data).eq('id', this.editingBikeId);
+                            await supabaseClient.from('bikes').update(data).eq('id', this.editingBikeId);
                             bikeId = this.editingBikeId;
                         } else {
-                            const { data: newBike } = await supabase.from('bikes').insert([data]).select().single();
+                            const { data: newBike } = await supabaseClient.from('bikes').insert([data]).select().single();
                             bikeId = newBike.id;
                         }
                         
                         if (this.bikeForm.image_url && !this.editingBikeId) {
-                            await supabase.from('bike_images').insert([{ bike_id: bikeId, image_url: this.bikeForm.image_url }]);
+                            await supabaseClient.from('bike_images').insert([{ bike_id: bikeId, image_url: this.bikeForm.image_url }]);
                         }
                         
                         this.showBikeForm = false;
@@ -824,16 +824,16 @@
                 },
                 
                 async toggleBikePublish(bike) {
-                    if (!supabase) return;
-                    await supabase.from('bikes').update({ is_published: !bike.is_published }).eq('id', bike.id);
+                    if (!supabaseClient) return;
+                    await supabaseClient.from('bikes').update({ is_published: !bike.is_published }).eq('id', bike.id);
                     bike.is_published = !bike.is_published;
                     await this.loadPublicData();
                 },
                 
                 async deleteBike(bike) {
-                    if (!confirm('Delete this bike?') || !supabase) return;
-                    await supabase.from('bike_images').delete().eq('bike_id', bike.id);
-                    await supabase.from('bikes').delete().eq('id', bike.id);
+                    if (!confirm('Delete this bike?') || !supabaseClient) return;
+                    await supabaseClient.from('bike_images').delete().eq('bike_id', bike.id);
+                    await supabaseClient.from('bikes').delete().eq('id', bike.id);
                     this.adminBikes = this.adminBikes.filter(b => b.id !== bike.id);
                     await this.loadPublicData();
                 },
@@ -844,11 +844,11 @@
                 },
                 
                 async saveTestimonial() {
-                    if (!supabase) return;
+                    if (!supabaseClient) return;
                     this.savingTestimonial = true;
                     
                     try {
-                        await supabase.from('testimonials').insert([this.testimonialForm]);
+                        await supabaseClient.from('testimonials').insert([this.testimonialForm]);
                         this.showTestimonialForm = false;
                         await this.loadAdminData();
                         await this.loadPublicData();
@@ -860,8 +860,8 @@
                 },
                 
                 async deleteTestimonial(t) {
-                    if (!confirm('Delete this testimonial?') || !supabase) return;
-                    await supabase.from('testimonials').delete().eq('id', t.id);
+                    if (!confirm('Delete this testimonial?') || !supabaseClient) return;
+                    await supabaseClient.from('testimonials').delete().eq('id', t.id);
                     this.adminTestimonials = this.adminTestimonials.filter(x => x.id !== t.id);
                     await this.loadPublicData();
                 }
