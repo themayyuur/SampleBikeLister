@@ -637,14 +637,14 @@
                 async init() {
                     await this.loadPublicData();
                     
-                    if (supabase) {
-                        const { data: { session } } = await supabase.auth.getSession();
+                    if (supabaseClient) {
+                        const { data: { session } } = await supabaseClient.auth.getSession();
                         if (session) {
                             this.isAdmin = true;
                             await this.loadAdminData();
                         }
                         
-                        supabase.auth.onAuthStateChange((event, session) => {
+                        supabaseClient.auth.onAuthStateChange((event, session) => {
                             this.isAdmin = !!session;
                             if (session) this.loadAdminData();
                         });
@@ -654,7 +654,7 @@
                 },
                 
                 async loadPublicData() {
-                    if (!supabase) {
+                    if (!supabaseClient) {
                         this.bikes = demoBikes.filter(b => b.is_published);
                         this.testimonials = demoTestimonials;
                         return;
@@ -662,8 +662,8 @@
                     
                     try {
                         const [bikesRes, testimonialsRes] = await Promise.all([
-                            supabase.from('bikes').select('*').eq('is_published', true).order('created_at', { ascending: false }),
-                            supabase.from('testimonials').select('*').order('created_at', { ascending: false }).limit(3)
+                            supabaseClient.from('bikes').select('*').eq('is_published', true).order('created_at', { ascending: false }),
+                            supabaseClient.from('testimonials').select('*').order('created_at', { ascending: false }).limit(3)
                         ]);
                         
                         this.bikes = bikesRes.data || [];
@@ -671,7 +671,7 @@
                         
                         // Get images
                         for (let bike of this.bikes) {
-                            const { data } = await supabase.from('bike_images').select('image_url').eq('bike_id', bike.id).limit(1);
+                            const { data } = await supabaseClient.from('bike_images').select('image_url').eq('bike_id', bike.id).limit(1);
                             bike.image_url = data?.[0]?.image_url || 'https://images.unsplash.com/photo-1578047798395-2cbf6263c467?w=600';
                         }
                         
@@ -685,13 +685,13 @@
                 },
                 
                 async loadAdminData() {
-                    if (!supabase) return;
+                    if (!supabaseClient) return;
                     
                     try {
                         const [bikesRes, testimonialsRes, messagesRes] = await Promise.all([
-                            supabase.from('bikes').select('*').order('created_at', { ascending: false }),
-                            supabase.from('testimonials').select('*').order('created_at', { ascending: false }),
-                            supabase.from('contact_messages').select('*').order('created_at', { ascending: false })
+                            supabaseClient.from('bikes').select('*').order('created_at', { ascending: false }),
+                            supabaseClient.from('testimonials').select('*').order('created_at', { ascending: false }),
+                            supabaseClient.from('contact_messages').select('*').order('created_at', { ascending: false })
                         ]);
                         
                         this.adminBikes = bikesRes.data || [];
@@ -699,7 +699,7 @@
                         this.adminMessages = messagesRes.data || [];
                         
                         for (let bike of this.adminBikes) {
-                            const { data } = await supabase.from('bike_images').select('image_url').eq('bike_id', bike.id).limit(1);
+                            const { data } = await supabaseClient.from('bike_images').select('image_url').eq('bike_id', bike.id).limit(1);
                             bike.image_url = data?.[0]?.image_url || 'https://images.unsplash.com/photo-1578047798395-2cbf6263c467?w=600';
                         }
                     } catch (e) {
